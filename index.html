@@ -1165,9 +1165,10 @@
       <h1 class="story-title" data-ms="RAHSIA ANTHONY LOKE" data-en="RAHSIA ANTHONY LOKE">RAHSIA ANTHONY LOKE</h1>
       <div class="story-brief" data-ms="Anda berlari tanpa henti sehingga tiba di Stesen Putrajaya yang sunyi pada waktu tengah malam. Tetapi tren terakhir tiba-tiba rosak di platform, dan satu susuk berkot muncul dari bayang-bayang: Anthony Loke, penjaga stesen yang tidak akan membenarkan sesiapa pergi. Cari jalan untuk membaiki tren... dan temui seseorang di sebalik sebuah pintu yang boleh membantu anda." data-en="You ran without stopping until you reached the silent Putrajaya Station at midnight. But the last train suddenly breaks down on the platform, and a figure steps out of the shadows: Anthony Loke, the station keeper who will not let anyone leave. Find a way to repair the train... and discover someone behind a certain door who can help you.">Anda berlari tanpa henti sehingga tiba di Stesen Putrajaya yang sunyi pada waktu tengah malam. Tetapi tren terakhir tiba-tiba rosak di platform, dan satu susuk berkot muncul dari bayang-bayang: Anthony Loke, penjaga stesen yang tidak akan membenarkan sesiapa pergi. Cari jalan untuk membaiki tren... dan temui seseorang di sebalik sebuah pintu yang boleh membantu anda.</div>
       <ul class="mission-checklist">
-        <li data-ms="🪪 Cari Kad Staf untuk membuka pintu Bilik Kawalan" data-en="🪪 Find the Staff Card to open the Control Room door">🪪 Cari Kad Staf untuk membuka pintu Bilik Kawalan</li>
-        <li data-ms="🎤 Cari Mikrofon &amp; beri kepada Rafizi supaya dia stunkan Anthony" data-en="🎤 Find the Microphone &amp; give it to Rafizi so he stuns Anthony">🎤 Cari Mikrofon &amp; beri kepada Rafizi supaya dia stunkan Anthony</li>
-        <li data-ms="🔧 Kumpul 3 Fius &amp; baiki tren di platform" data-en="🔧 Collect 3 Fuses &amp; repair the train on the platform">🔧 Kumpul 3 Fius &amp; baiki tren di platform</li>
+        <li data-ms="🪪 Kad Staf → buka Bilik Kawalan &amp; temui Rafizi" data-en="🪪 Staff Card → open the Control Room &amp; meet Rafizi">🪪 Kad Staf → buka Bilik Kawalan &amp; temui Rafizi</li>
+        <li data-ms="🗝️ Kunci Stor → ambil Mikrofon → beri Rafizi (stun Anthony)" data-en="🗝️ Store Key → get the Microphone → give to Rafizi (stuns Anthony)">🗝️ Kunci Stor → ambil Mikrofon → beri Rafizi (stun Anthony)</li>
+        <li data-ms="⛽ Tin Bahan Api → hidupkan Generator (bunyinya memanggil Anthony!)" data-en="⛽ Fuel Can → start the Generator (the noise calls Anthony!)">⛽ Tin Bahan Api → hidupkan Generator (bunyinya memanggil Anthony!)</li>
+        <li data-ms="🔧 Pasang 3 Fius → panaskan enjin 60 saat → naik tren" data-en="🔧 Install 3 Fuses → warm the engine for 60s → board the train">🔧 Pasang 3 Fius → panaskan enjin 60 saat → naik tren</li>
         <li data-ms="🎒 Hanya 1 item boleh dipegang (E / Klik ambil • G letak)" data-en="🎒 Only 1 item can be held (E / Click pick up • G drop)">🎒 Hanya 1 item boleh dipegang (E / Klik ambil • G letak)</li>
       </ul>
       <div class="btn-row-actions">
@@ -1220,6 +1221,8 @@
           <div id="obj-1"></div>
           <div id="obj-2"></div>
           <div id="obj-3"></div>
+          <div id="obj-4"></div>
+          <div id="obj-5"></div>
         </div>
       </div>
       <div class="hud-box timer-card">
@@ -1336,7 +1339,9 @@
       const ITEM_DEFS = {
         card: { name: 'Kad Staf', nameEn: 'Staff Card', icon: '🪪', color: 0x22c55e },
         mic:  { name: 'Mikrofon', nameEn: 'Microphone', icon: '🎤', color: 0xf59e0b },
-        fuse: { name: 'Fius Tren', nameEn: 'Train Fuse', icon: '🔧', color: 0xfacc15 }
+        fuse: { name: 'Fius Tren', nameEn: 'Train Fuse', icon: '🔧', color: 0xfacc15 },
+        key:  { name: 'Kunci Stor', nameEn: 'Store Key', icon: '🗝️', color: 0x38bdf8 },
+        fuel: { name: 'Tin Bahan Api', nameEn: 'Fuel Can', icon: '⛽', color: 0xef4444 }
       };
       const itemLabel = (id) => T(ITEM_DEFS[id].name, ITEM_DEFS[id].nameEn);
 
@@ -1372,8 +1377,9 @@
       });
 
       /* ================= KEADAAN PERMAINAN ================= */
-      const INITIAL_TIME_SEC = 720;   // 12:00
-      const SPAWN_TIME_SEC = 690;     // Anthony muncul selepas 30 saat
+      const INITIAL_TIME_SEC = 1200;  // 20:00
+      const SPAWN_TIME_SEC = 1170;    // Anthony muncul selepas 30 saat
+      const HEAT_TIME = 60;           // saat enjin memanaskan
       const STUN_DURATION = 45;
       const RAFIZI_COOLDOWN = 70;
 
@@ -1391,6 +1397,12 @@
         rafiziHasMic: false,
         rafiziCooldown: 0,
         fusesInstalled: 0,
+        storOpen: false,
+        fuelPoured: false,
+        generatorOn: false,
+        heatTimer: -1,
+        heatDone: false,
+        enraged: false,
         trainStarted: false,
         currentRoomKey: 'dewan',
         heartbeatTimer: 0,
@@ -1499,7 +1511,7 @@
         if (anthonyAudio.paused) anthonyAudio.play().catch(() => {});
         const proximity = Math.max(0, Math.min(1, 1 - dist / 36));
         const targetVol = STATE.isChasing ? Math.min(1, 0.52 + proximity * 0.48) : Math.max(0.12, proximity * 0.62);
-        try { anthonyAudio.volume = targetVol; anthonyAudio.playbackRate = STATE.isChasing ? 1.1 : 1.0; } catch (e) {}
+        try { anthonyAudio.volume = targetVol; } catch (e) {}
       }
       document.getElementById('btn-hud-mute').addEventListener('click', () => {
         STATE.muted = !STATE.muted;
@@ -1612,8 +1624,29 @@
       ceil.rotation.x = Math.PI / 2; ceil.position.set(0, WALL_H, -2); scene.add(ceil);
 
       /* Sempadan luar */
-      addBox(-16.8, -16, -22.8, 18.8, WALL_H);
-      addBox(16, 16.8, -22.8, 18.8, WALL_H);
+      /* dinding sisi dengan mulut terowong untuk tren (z -8.9 .. -4.2) */
+      [[-16.8, -16], [16, 16.8]].forEach(([a, b]) => {
+        addBox(a, b, -22.8, -8.9, WALL_H);
+        addBox(a, b, -4.2, 18.8, WALL_H);
+        addBox(a, b, -8.9, -4.2, 0.9, matDark, false, 4.3);
+      });
+      /* terowong gelap */
+      [[-1, -16.8, -70], [1, 16.8, 70]].forEach(([s, x0, x1]) => {
+        const cx = (x0 + x1) / 2, len = Math.abs(x1 - x0);
+        const fl = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 4.7), matDark); fl.position.set(cx, -0.05, -6.55); scene.add(fl);
+        const ro = new THREE.Mesh(new THREE.BoxGeometry(len, 0.2, 4.7), matDark); ro.position.set(cx, 4.4, -6.55); scene.add(ro);
+        [-8.95, -4.15].forEach((z) => { const w = new THREE.Mesh(new THREE.BoxGeometry(len, 4.4, 0.2), matDark); w.position.set(cx, 2.2, z); scene.add(w); });
+        for (let i = 1; i <= 6; i++) {
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xef4444 : 0x22c55e }));
+          lamp.position.set(s * (16.8 + i * 8), 3.6, -4.3); scene.add(lamp);
+        }
+        /* penghadang tak nampak + pita amaran supaya pemain tak masuk terowong */
+        const tape = new THREE.Mesh(new THREE.PlaneGeometry(4.7, 1.4), new THREE.MeshBasicMaterial({
+          map: canvasTex(128, 32, (g, w, hh) => { g.fillStyle = '#facc15'; g.fillRect(0, 0, w, hh); g.fillStyle = '#111'; for (let k = -2; k < 8; k++) { g.beginPath(); g.moveTo(k * 20, hh); g.lineTo(k * 20 + 10, hh); g.lineTo(k * 20 + 30, 0); g.lineTo(k * 20 + 20, 0); g.fill(); } }, 4, 1),
+          transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+        tape.rotation.y = Math.PI / 2; tape.position.set(s * 15.6, 1.0, -6.55); scene.add(tape);
+        WORLD.wallBoxes.push({ minX: Math.min(s * 15.5, s * 15.9), maxX: Math.max(s * 15.5, s * 15.9), minZ: -8.9, maxZ: -4.2, low: true, mesh: null });
+      });
       addBox(-16.8, 16.8, -22.8, -22, WALL_H, matWallPlain);
       addBox(-16.8, -3, 18, 18.8, WALL_H);
       addBox(3, 16.8, 18, 18.8, WALL_H);
@@ -1628,7 +1661,10 @@
       addBox(9.5, 16, 1.75, 2.25, WALL_H);
       /* Penanda eskalator */
       [[-7, 'A'], [7, 'B']].forEach(([x, l]) => {
-        addBox(x - 2.2, x + 2.2, 0.2, 1.6, 0.9, matMetal, false);
+        addBox(x - 2.5, x - 2.2, 0.0, 1.9, 1.0, matMetal);
+        addBox(x + 2.2, x + 2.5, 0.0, 1.9, 1.0, matMetal);
+        const stripes = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.6), new THREE.MeshBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.55 }));
+        stripes.rotation.x = -Math.PI / 2; stripes.position.set(x, 0.03, 1.0); scene.add(stripes);
         const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.7), new THREE.MeshBasicMaterial({
           map: canvasTex(256, 56, (g, w, h) => {
             g.fillStyle = '#1d4ed8'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff';
@@ -1654,7 +1690,17 @@
         a: addBox(-11, -9, -14.2, -13.8, 3.6, matDoor),
         b: addBox(-4.2, -3.8, -19, -17, 3.6, matDoor)
       };
-      [DOORS.a, DOORS.b].forEach((d) => { d.mesh.position.y = 1.8; });
+      DOORS.a.mesh.scale.y = WALL_H / 3.6; DOORS.a.mesh.position.y = WALL_H / 2;
+      DOORS.b.mesh.scale.y = WALL_H / 3.6; DOORS.b.mesh.position.y = WALL_H / 2;
+      DOORS.c = addBox(9, 11, -14.2, -13.8, 3.6, matDoor);
+      DOORS.d = addBox(3.8, 4.2, -19, -17, 3.6, matDoor);
+      DOORS.c.mesh.scale.y = WALL_H / 3.6; DOORS.c.mesh.position.y = WALL_H / 2;
+      DOORS.d.mesh.scale.y = WALL_H / 3.6; DOORS.d.mesh.position.y = WALL_H / 2;
+      [[10, -13.74, 0], [3.55, -18, 0]].forEach(([x, z, ry], i) => {
+        const s = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.5), new THREE.MeshBasicMaterial({
+          map: canvasTex(256, 64, (g, w, hh) => { g.fillStyle = '#0c4a6e'; g.fillRect(0, 0, w, hh); g.fillStyle = '#fff'; g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOR', w / 2, hh / 2 + 2); }) }));
+        s.position.set(x, 3.9, z); s.rotation.y = i === 0 ? 0 : Math.PI / 2; scene.add(s);
+      });
       /* papan nama di pintu */
       const doorSign = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.5), new THREE.MeshBasicMaterial({
         map: canvasTex(256, 64, (g, w, h) => {
@@ -1677,6 +1723,10 @@
       const readerLedB = makeReader(-3.65, 1.4, -15.8, Math.PI / 2);
       const readerLedC = makeReader(-4.35, 1.4, -15.8, Math.PI / 2);
       readerLedC.position.x = -4.43;
+      const readerLedD = makeReader(8.4, 1.4, -13.65, 0);
+      const readerLedE = makeReader(3.65, 1.4, -15.8, Math.PI / 2);
+      readerLedE.position.x = 3.58;
+      const readerStorLeds = [readerLedD, readerLedE];
 
       /* Pintu masuk platform: papan tanda besar */
       function addSign(text, sub, x, y, z, ry, w = 5, bg = '#1d4ed8') {
@@ -1780,21 +1830,39 @@
       scene.add(trainGroup);
       const trainBoxRef = { minX: TRAIN_BOX.minX, maxX: TRAIN_BOX.maxX, minZ: TRAIN_BOX.minZ, maxZ: TRAIN_BOX.maxZ, low: false, mesh: null };
       WORLD.wallBoxes.push(trainBoxRef);
-      /* panel kawalan tren (dinding selatan tren) */
-      const panelMesh = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 0.2), matMetal);
-      panelMesh.position.set(0, 1.5, -4.5); scene.add(panelMesh);
+      /* kabinet fius tren (berdiri di platform, kabel ke tren) */
+      const cab = addBox(-1.0, 1.0, -4.55, -3.75, 1.9, matMetal);
+      addBox(-1.1, 1.1, -4.6, -3.7, 0.12, matDark, false, 1.9);
+      const cabFace = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.5), new THREE.MeshStandardMaterial({
+        map: canvasTex(256, 210, (g, w, hh) => {
+          g.fillStyle = '#334155'; g.fillRect(0, 0, w, hh); g.fillStyle = '#7f1d1d'; g.fillRect(0, 0, w, 34);
+          g.fillStyle = '#fff'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KABINET FIUS TREN', w / 2, 18);
+          g.fillStyle = '#0f172a'; for (let i = 0; i < 3; i++) g.fillRect(34 + i * 72, 70, 50, 100);
+        }), roughness: 0.5, metalness: 0.4 }));
+      cabFace.position.set(0, 1.05, -3.74); scene.add(cabFace);
       const fuseSlots = [];
+      const fuseInserted = [];
       for (let i = 0; i < 3; i++) {
-        const slot = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.5, 0.1), new THREE.MeshBasicMaterial({ color: 0x7f1d1d }));
-        slot.position.set(-0.45 + i * 0.45, 1.5, -4.36);
+        const slot = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.6, 0.08), new THREE.MeshBasicMaterial({ color: 0x7f1d1d }));
+        slot.position.set(-0.6 + i * 0.6 - 0.0, 1.12, -3.72);
         scene.add(slot); fuseSlots.push(slot);
       }
-      const panelLabel = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.3), new THREE.MeshBasicMaterial({
-        map: canvasTex(256, 52, (g, w, h) => {
-          g.fillStyle = '#7f1d1d'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff';
-          g.font = 'bold 24px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PANEL FIUS TREN', w / 2, h / 2 + 2);
-        }) }));
-      panelLabel.position.set(0, 2.25, -4.39); scene.add(panelLabel);
+      /* kabel dari kabinet ke tren */
+      const cable = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.2), matDark);
+      cable.position.set(0, 1.0, -4.52); scene.add(cable);
+      const cabLight = new THREE.PointLight(0xef4444, 0.0, 6);
+      cabLight.position.set(0, 1.5, -3.0); scene.add(cabLight);
+
+      /* ----- Generator (dalam Stor) ----- */
+      addBox(13.8, 15.6, -19.8, -18.0, 1.2, new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.5, metalness: 0.4 }));
+      addBox(14.0, 14.8, -19.6, -18.2, 0.3, matDark, false, 1.2);
+      const genLed = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.05), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      genLed.position.set(13.76, 0.95, -18.9); genLed.rotation.y = Math.PI / 2; scene.add(genLed);
+      const genSign = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshBasicMaterial({
+        map: canvasTex(256, 64, (g, w, hh) => { g.fillStyle = '#ea580c'; g.fillRect(0, 0, w, hh); g.fillStyle = '#111'; g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('GENERATOR', w / 2, hh / 2 + 2); }) }));
+      genSign.position.set(13.78, 1.55, -18.9); genSign.rotation.y = -Math.PI / 2; scene.add(genSign);
+      const genLight = new THREE.PointLight(0xfbbf24, 0.0, 12);
+      genLight.position.set(13, 2.2, -18.9); scene.add(genLight);
 
       /* ----- Bilik Kawalan (Rafizi) ----- */
       addBox(-15.5, -9.5, -21.7, -20.7, 1.1, matDark);                // meja kawalan panjang
@@ -1908,7 +1976,26 @@
       /* ================= MODEL ITEM ================= */
       function buildItemMesh(type) {
         const g = new THREE.Group();
-        if (type === 'mic') {
+        if (type === 'key') {
+          const m = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.8 });
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.022, 8, 16), m);
+          ring.position.y = 0.12;
+          const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.26, 0.03), m);
+          const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.04, 0.03), m); t1.position.set(0.05, -0.08, 0);
+          const t2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.03), m); t2.position.set(0.04, -0.13, 0);
+          g.add(ring, shaft, t1, t2);
+          g.rotation.z = 0.5;
+          g.scale.set(1.5, 1.5, 1.5);
+        } else if (type === 'fuel') {
+          const red = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5, metalness: 0.2 });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.36, 0.14), red);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.06, 10), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+          cap.position.set(0.08, 0.21, 0);
+          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.04), red);
+          handle.position.set(-0.06, 0.2, 0);
+          g.add(body, cap, handle);
+          g.scale.set(1.2, 1.2, 1.2);
+        } else if (type === 'mic') {
           const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.26, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.5 }));
           const head = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.8 }));
           head.position.y = 0.17;
@@ -1981,21 +2068,26 @@
       function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
       function placeRandomItems() {
         const cardSpots = [[-13, 16], [13, 16.5], [-12, 5.8], [12, 5.8], [3.5, 9.5], [-3.5, 9.5]];
-        const micSpots = [[-13, -12], [13, -12.5], [0, -11], [0, -18.5], [1, -21], [13, -19.5], [7, -17]];
+        const keySpots = [[-13, 0], [13, 0], [-7, -2.8], [7, -2.8], [0, -12.4], [-13, -12], [13, -12.5]];
+        const fuelSpots = [[0, -18.5], [1, -21], [-13, -6.6], [13, -6.6], [13, 16.5], [-13, 16], [0, -12.4]];
+        const micSpots = [[7, -17], [14.5, -16.8], [10, -18.6], [5.5, -17]];
         const fusePool = [[-13, 16], [13, 16.5], [-12, 5.8], [12, 5.8], [-3.5, 9.5], [3.5, 9.5], [-13, 0], [13, 0], [-7, -2.8], [7, -2.8],
-                          [0, -12.4], [-13, -6.6], [13, -6.6], [1, -21], [13, -19.5], [7, -17], [-13, -12], [13, -12.5]];
+                          [0, -12.4], [-13, -6.6], [13, -6.6], [1, -21], [0, -18.5], [-13, -12], [13, -12.5], [0, 15]];
+        const ok = (p) => !isSpotBlockedByWall(p[0], p[1], 0.45);
         const used = [];
-        const free = (p) => used.every((u) => Math.hypot(u[0] - p[0], u[1] - p[1]) > 6);
-        const card = pickRandom(cardSpots); used.push(card);
-        const mic = pickRandom(micSpots.filter(free)); used.push(mic);
-        spawnWorldItem('card', card[0], 0.5, card[1]);
-        spawnWorldItem('mic', mic[0], 0.5, mic[1]);
-        for (let n = 0; n < 3; n++) {
-          const pool = fusePool.filter(free);
-          const p = pickRandom(pool.length ? pool : fusePool);
+        const free = (p) => ok(p) && used.every((u) => Math.hypot(u[0] - p[0], u[1] - p[1]) > 6);
+        const take = (id, list, pad) => {
+          const pool = list.filter(free);
+          const p = pickRandom(pool.length ? pool : list.filter(ok));
           used.push(p);
-          spawnWorldItem('fuse', p[0], 0.5, p[1]);
-        }
+          spawnWorldItem(id, p[0], 0.5, p[1]);
+        };
+        take('card', cardSpots);
+        take('key', keySpots);
+        take('fuel', fuelSpots);
+        const mic = pickRandom(micSpots.filter(ok));
+        spawnWorldItem('mic', mic[0], 0.5, mic[1]);
+        for (let n = 0; n < 3; n++) take('fuse', fusePool);
       }
 
       /* ================= TANGAN (PEGANG 1 ITEM) ================= */
@@ -2060,9 +2152,11 @@
 
       function updateObjectivesHud() {
         const rows = [
-          [STATE.staffDoorOpen, T('Cari Kad Staf & buka Bilik Kawalan', 'Find the Staff Card & open the Control Room')],
-          [STATE.rafiziHasMic, T('Beri Mikrofon kepada Rafizi', 'Give the Microphone to Rafizi')],
-          [STATE.fusesInstalled >= 3, T('Pasang 3 Fius di Panel Tren (' + STATE.fusesInstalled + '/3)', 'Install 3 Fuses at the Train Panel (' + STATE.fusesInstalled + '/3)')]
+          [STATE.staffDoorOpen, T('Kad Staf → buka Bilik Kawalan (Rafizi)', 'Staff Card → open the Control Room (Rafizi)')],
+          [STATE.rafiziHasMic, T('Kunci Stor → ambil Mikrofon → beri Rafizi', 'Store Key → get the Microphone → give to Rafizi')],
+          [STATE.generatorOn, T('Tin Bahan Api → hidupkan Generator (Stor)', 'Fuel Can → start the Generator (Store)')],
+          [STATE.fusesInstalled >= 3, T('Pasang 3 Fius di Kabinet Tren (' + STATE.fusesInstalled + '/3)', 'Install 3 Fuses in the Train Cabinet (' + STATE.fusesInstalled + '/3)')],
+          [STATE.trainStarted, STATE.heatTimer > 0 ? T('Enjin memanaskan: ' + Math.ceil(STATE.heatTimer) + 's — HIDUP!', 'Engine warming: ' + Math.ceil(STATE.heatTimer) + 's — SURVIVE!') : T('Panaskan enjin → naik tren', 'Warm up the engine → board the train')]
         ];
         rows.forEach((r, i) => {
           const el = document.getElementById('obj-' + (i + 1));
@@ -2148,7 +2242,10 @@
         unseenTimer: 0, reactTimer: 0, waitTimer: 0, repathTimer: 0, graceTimer: 0
       };
       const anthonyPlane = makeSprite('anthony.png', anthonyFallback, 2.5, 0.38);
-      ANTHONY.group.add(anthonyPlane);
+      const anthonyPivot = new THREE.Group();
+      anthonyPivot.add(anthonyPlane);
+      ANTHONY.group.add(anthonyPivot);
+      let anthonyTilt = 0;
       const anthonyAura = new THREE.PointLight(0x38bdf8, 1.2, 9);
       anthonyAura.position.set(0, 1.6, 0);
       ANTHONY.group.add(anthonyAura);
@@ -2335,6 +2432,22 @@
         ANTHONY.graceTimer = 4.0;
       }
 
+      const ANIMS = [];
+      function updateAnims(dt) {
+        for (let i = ANIMS.length - 1; i >= 0; i--) {
+          const a = ANIMS[i];
+          a.t += dt;
+          const u = Math.min(1, a.t / a.dur);
+          a.fn(u);
+          if (u >= 1) { if (a.done) a.done(); ANIMS.splice(i, 1); }
+        }
+      }
+      function slideDoorUp(d) {
+        const mesh = d.mesh, y0 = mesh.position.y;
+        d.minX = 9999; d.maxX = 9999; d.minZ = 9999; d.maxZ = 9999;
+        ANIMS.push({ t: 0, dur: 1.0, fn(u) { mesh.position.y = y0 + u * (WALL_H - 0.2); }, done() { scene.remove(mesh); } });
+      }
+
       /* ================= PINTU STAF ================= */
       function setReaderLeds(ok) {
         [readerLedA, readerLedB, readerLedC].forEach((l) => { l.material.color.setHex(ok ? 0x22c55e : 0xef4444); });
@@ -2342,15 +2455,21 @@
       function openStaffDoors() {
         if (STATE.staffDoorOpen) return;
         STATE.staffDoorOpen = true;
-        [DOORS.a, DOORS.b].forEach((d) => {
-          scene.remove(d.mesh);
-          d.minX = 9999; d.maxX = 9999; d.minZ = 9999; d.maxZ = 9999;
-        });
+        slideDoorUp(DOORS.a); slideDoorUp(DOORS.b);
         WORLD.navDirty = true;
         setReaderLeds(true);
-        sfx.unlock();
+        sfx.unlock(); playNoise(0.8, 0.12, 200);
         showToast('🔓 Pintu Bilik Kawalan terbuka! Seseorang ada di dalam...', '🔓 The Control Room doors are open! Someone is inside...', 3400);
         updateObjectivesHud();
+      }
+      function openStorDoors() {
+        if (STATE.storOpen) return;
+        STATE.storOpen = true;
+        slideDoorUp(DOORS.c); slideDoorUp(DOORS.d);
+        WORLD.navDirty = true;
+        readerStorLeds.forEach((l) => l.material.color.setHex(0x22c55e));
+        sfx.unlock(); playNoise(0.8, 0.12, 200);
+        showToast('🔓 Pintu Stor terbuka! Mikrofon dan generator ada di dalam.', '🔓 The Store is open! The microphone and the generator are inside.', 3600);
       }
 
       /* ================= STUN OLEH RAFIZI ================= */
@@ -2451,6 +2570,9 @@
         });
       }
 
+      const sparkLight = new THREE.PointLight(0xfb923c, 0, 14);
+      sparkLight.position.set(0, 0.5, -4.2);
+      scene.add(sparkLight);
       /* --- Sinematik pembukaan --- */
       const INTRO_STEPS = [
         { at: 0, cam: [0, 2.1, 16.8], camEnd: [0, 1.9, 12.6], look: [0, 1.7, 2], sp: ['NARATOR', 'NARRATOR'], sfx: 'chime',
@@ -2464,7 +2586,7 @@
         { at: 18, cam: [-9, 1.7, -2], camEnd: [-8.4, 1.7, -2], look: [11, 1.5, -2.2], sp: ['ANTHONY LOKE', 'ANTHONY LOKE'], horror: true, sfx: 'stinger', shake: true,
           tx: ['“Tiket kamu? Perkhidmatan sudah tamat malam ini... dan tiada sesiapa akan meninggalkan stesen aku.”', '“Your ticket? Service has ended tonight... and nobody leaves my station.”'] },
         { at: 22, cam: [-6, 1.7, 2.6], camEnd: [-6, 1.7, 3.4], look: [-6, 1.6, -3], sp: ['PEMAIN', 'PLAYER'],
-          tx: ['Aku mesti cari Kad Staf, kumpul fius, dan sembunyi daripada dia. Ada sesuatu di Bilik Kawalan itu...', 'I must find a Staff Card, collect fuses, and hide from him. There\'s something in that Control Room...'] }
+          tx: ['Aku mesti cari kunci, kad, bahan api dan fius untuk baiki tren ni — dan sembunyi daripada dia. Ada seseorang di Bilik Kawalan itu...', 'I must find keys, a card, fuel and fuses to fix this train — and hide from him. Someone is in that Control Room...'] }
       ];
       function startIntroCutscene() {
         runCutscene(INTRO_STEPS, 26, {
@@ -2472,6 +2594,7 @@
           start() { trainGroup.position.x = 60; ANTHONY.group.visible = false; setStationLights(1); },
           frame(t) {
             trainGroup.position.x = t < 5 ? 60 : (t > 9.6 ? 0 : 60 * (1 - easeOut((t - 5) / 4.6)));
+            sparkLight.intensity = (t > 9.8 && t < 14) ? Math.random() * 3.2 : 0;
             if (t > 10 && t < 14) setStationLights(0.9, true);
             else if (t >= 14) setStationLights(0.75);
             if (t >= 18 && t < 22) {
@@ -2484,6 +2607,7 @@
             trainGroup.position.x = 0;
             ANTHONY.group.visible = false;
             setStationLights(1);
+            sparkLight.intensity = 0;
             PLAYER.pos.set(-7, 1.65, 4); PLAYER.yaw = 0; PLAYER.pitch = 0;
             showToast('⏳ Anthony muncul dalam 30 saat! Cari Kad Staf (E / Klik untuk ambil).', '⏳ Anthony appears in 30 seconds! Find the Staff Card (E / Click to pick up).', 4200);
           }
@@ -2515,15 +2639,23 @@
           tx: ['“ANTHONY LOKEEEEEEE!!!”', '“ANTHONY LOKEEEEEEE!!!”'] });
         steps.push({ at: t0 + 2.4, cam: [-9, 1.8, -15.5], camEnd: [-9, 1.8, -15.5], look: [-10, 1.5, -19], sp: ['NARATOR', 'NARRATOR'],
           tx: ['Jeritan itu bergema di seluruh stesen... Anthony Loke rebah sambil menutup telinga! Cepat, baiki tren sebelum dia sedar!', 'The scream echoes across the entire station... Anthony Loke collapses, covering his ears! Quick, fix the train before he wakes!'] });
-        runCutscene(steps, t0 + 6, { footerMs: 'HELPER ITEM: MIKROFON', footerEn: 'HELPER ITEM: MICROPHONE', end() { applyAnthonyStun(); } });
+        runCutscene(steps, t0 + 6, { footerMs: 'HELPER ITEM: MIKROFON', footerEn: 'HELPER ITEM: MICROPHONE',
+          frame(t) {
+            if (t > t0 && t < t0 + 2.4) {
+              RAFIZI.group.position.x = RAFIZI.pos.x + (Math.random() - 0.5) * 0.1;
+              rafiziPlane.scale.y = 1 + Math.abs(Math.sin(t * 28)) * 0.06;
+            } else { RAFIZI.group.position.x = RAFIZI.pos.x; rafiziPlane.scale.y = 1; }
+          },
+          end() { RAFIZI.group.position.x = RAFIZI.pos.x; rafiziPlane.scale.y = 1; applyAnthonyStun(); } });
       }
 
       /* --- Tamat: tren dihidupkan --- */
       function startTrainEnding() {
         STATE.trainStarted = true;
+        boardMarker.visible = false;
         runCutscene([
-          { at: 0, cam: [0, 1.9, -2.2], camEnd: [1.2, 1.9, -2.7], look: [0, 1.5, -6.5], sp: ['NARATOR', 'NARRATOR'], flash: true, sfx: 'unlock,trainStart',
-            tx: ['Fius terakhir dipasang — lampu tren menyala semula dan enjinnya menderum hidup!', 'The last fuse clicks in — the train\'s lights blaze back on and its engine roars to life!'] },
+          { at: 0, cam: [8.6, 1.8, -2.6], camEnd: [11.0, 1.8, -3.6], look: [11.6, 1.6, -6.5], sp: ['NARATOR', 'NARRATOR'], flash: true, sfx: 'unlock,trainStart',
+            tx: ['Anda meluru masuk ke dalam tren sebaik sahaja pintunya hampir tertutup — enjin menderum kuat!', 'You dive into the train just as its doors are about to close — the engine roars!'] },
           { at: 4.2, cam: [-8, 1.8, -2], camEnd: [-6, 1.8, -2], look: [10, 1.6, -2.4], sp: ['ANTHONY LOKE', 'ANTHONY LOKE'], horror: true, shake: true, sfx: 'stinger',
             tx: ['“TUNGGU! Kamu tak tahu apa yang tersembunyi di hujung landasan itu... Rahsia stesen ini milik aku!”', '“WAIT! You don\'t know what hides at the end of those tracks... This station\'s secret is MINE!”'] },
           { at: 8.2, cam: [0, 1.8, -3.4], camEnd: [0, 1.8, -3.0], look: [-2, 1.6, -6.5], sp: ['PEMAIN', 'PLAYER'],
@@ -2546,6 +2678,34 @@
           end() { ANTHONY.group.visible = false; showVictory(); }
         });
       }
+
+      function startEngineHeat() {
+        if (STATE.trainStarted) return;
+        STATE.trainStarted = true;
+        STATE.heatTimer = HEAT_TIME;
+        STATE.enraged = true;
+        ANTHONY.chaseSpeed = 3.9; ANTHONY.viewDist = 15; ANTHONY.loseSightTime = 3.2; ANTHONY.reactTime = 0.6; ANTHONY.hearDist = 3.2; ANTHONY.walkSpeed = 2.4;
+        sfx.trainStart(); sfx.bang(); flashScreen(160);
+        updateObjectivesHud();
+        showToast('🚨 Enjin tren dihidupkan! Anthony mengamuk — bertahan ' + HEAT_TIME + ' saat sehingga tren siap!', '🚨 Train engine started! Anthony is enraged — survive ' + HEAT_TIME + ' seconds until the train is ready!', 5200);
+        if (STATE.anthonySpawned && STATE.anthonyStunTimer <= 0) {
+          ANTHONY.graceTimer = 0;
+          ANTHONY.lastSeen.set(0, 0, -2.6);
+          STATE.isChasing = true; ANTHONY.reactTimer = 0.4; ANTHONY.unseenTimer = -5; ANTHONY.repathTimer = 0;
+        }
+      }
+      const boardMarker = new THREE.Group();
+      (() => {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.0, 24), new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+        ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04;
+        const lamp = new THREE.PointLight(0x22c55e, 1.2, 8); lamp.position.y = 2;
+        const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.5, 4), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+        arrow.rotation.x = Math.PI; arrow.position.y = 2.6;
+        boardMarker.add(ring, lamp, arrow);
+        boardMarker.position.set(11.4, 0, -6.55);
+        boardMarker.visible = false;
+        scene.add(boardMarker);
+      })();
 
       /* ================= TAMAT PERMAINAN ================= */
       function hideGameplayFx() {
@@ -2613,9 +2773,22 @@
           showToast('⚠️ AMARAN: Anthony Loke telah muncul! Sorok di sebalik dinding untuk hilangkan jejaknya!', '⚠️ WARNING: Anthony Loke has appeared! Break his line of sight to lose him!', 4400);
         }
 
+        if (STATE.heatTimer > 0) {
+          const before = Math.ceil(STATE.heatTimer);
+          STATE.heatTimer -= dt;
+          if (STATE.heatTimer <= 0) {
+            STATE.heatTimer = 0; STATE.heatDone = true;
+            boardMarker.visible = true;
+            sfx.chime(); sfx.unlock();
+            showToast('🚆 Enjin sudah panas! Lari ke pintu tren di HUJUNG TIMUR platform dan tekan [E]!', '🚆 The engine is ready! Run to the train door at the EAST END of the platform and press [E]!', 5200);
+            updateObjectivesHud();
+          } else if (Math.ceil(STATE.heatTimer) !== before) updateObjectivesHud();
+        }
         const st = document.getElementById('hud-spawn-status');
         let txt;
         if (!STATE.anthonySpawned) txt = T('Anthony muncul dalam ' + Math.ceil(STATE.timeLeft - SPAWN_TIME_SEC) + 's', 'Anthony appears in ' + Math.ceil(STATE.timeLeft - SPAWN_TIME_SEC) + 's');
+        else if (STATE.heatDone) txt = T('🚆 NAIK TREN — hujung timur!', '🚆 BOARD — east end!');
+        else if (STATE.heatTimer > 0) txt = T('🔥 Enjin: ' + Math.ceil(STATE.heatTimer) + 's', '🔥 Engine: ' + Math.ceil(STATE.heatTimer) + 's');
         else if (STATE.anthonyStunTimer > 0) txt = T('😵 Anthony pengsan: ' + Math.ceil(STATE.anthonyStunTimer) + 's', '😵 Anthony stunned: ' + Math.ceil(STATE.anthonyStunTimer) + 's');
         else if (STATE.rafiziHasMic && STATE.rafiziCooldown > 0) txt = T('🎤 Rafizi sedia dalam ' + Math.ceil(STATE.rafiziCooldown) + 's', '🎤 Rafizi ready in ' + Math.ceil(STATE.rafiziCooldown) + 's');
         else if (STATE.rafiziHasMic) txt = T('🎤 Rafizi SEDIA!', '🎤 Rafizi READY!');
@@ -2651,14 +2824,12 @@
         if (STATE.anthonyStunTimer > 0) {
           STATE.anthonyStunTimer = Math.max(0, STATE.anthonyStunTimer - dt);
           STATE.isChasing = false;
-          f.group.position.y = -0.35;
-          anthonyPlane.rotation.z = 0.28;
+          anthonyTilt = 1.35;
           setChaseFx(false);
           updateAnthonyAudio(dist);
 
           if (STATE.anthonyStunTimer === 0) {
-            f.group.position.y = 0;
-            anthonyPlane.rotation.z = 0;
+            anthonyTilt = 0;
             f.graceTimer = 4.0;
             showToast(
               '⚠️ Anthony telah sedar semula! Berhati-hati!',
@@ -2774,26 +2945,96 @@
           else { sfx.mic(); showToast('🔒 Pintu ini memerlukan Kad Staf. Cari di sekitar stesen.', '🔒 This door needs a Staff Card. Search the station.'); }
         }
       });
-      WORLD.interactables.push({
-        pos: { x: 0, z: -4.3 }, radius: 2.6,
+      const storReaderDef = (x, z, r) => ({
+        pos: { x, z }, radius: r,
         getPrompt() {
-          if (STATE.trainStarted) return null;
-          if (STATE.fusesInstalled >= 3) return T('[E] / Klik HIDUPKAN TREN', '[E] / Click START THE TRAIN');
-          if (hasHeldItem('fuse')) return T('[E] / Klik Pasang Fius (' + STATE.fusesInstalled + '/3)', '[E] / Click Install Fuse (' + STATE.fusesInstalled + '/3)');
-          return T('⚙️ Panel Fius Tren (' + STATE.fusesInstalled + '/3) — perlukan Fius', '⚙️ Train Fuse Panel (' + STATE.fusesInstalled + '/3) — needs a Fuse');
+          if (STATE.storOpen) return null;
+          return hasHeldItem('key') ? T('[E] / Klik Buka Pintu Stor', '[E] / Click Unlock the Store') : T('🔒 Perlukan Kunci Stor', '🔒 Store Key required');
         },
         onInteract() {
-          if (STATE.fusesInstalled >= 3) { startTrainEnding(); return; }
-          if (!hasHeldItem('fuse')) { sfx.mic(); showToast('Pegang sebiji Fius Tren untuk dipasang di panel ini.', 'Hold a Train Fuse to install it in this panel.'); return; }
-          consumeHeldItem();
-          fuseSlots[STATE.fusesInstalled].material.color.setHex(0x22c55e);
-          STATE.fusesInstalled++;
-          sfx.unlock(); sfx.spark();
-          updateObjectivesHud();
-          if (STATE.fusesInstalled >= 3) showToast('✅ Semua fius dipasang! Tekan [E] pada panel untuk menghidupkan tren.', '✅ All fuses installed! Press [E] on the panel to start the train.', 4200);
-          else showToast('🔧 Fius dipasang (' + STATE.fusesInstalled + '/3).', '🔧 Fuse installed (' + STATE.fusesInstalled + '/3).');
+          if (hasHeldItem('key')) { consumeHeldItem(); openStorDoors(); }
+          else { sfx.mic(); showToast('🔒 Pintu Stor berkunci. Cari Kunci Stor di sekitar platform.', '🔒 The Store is locked. Look for the Store Key around the platform.'); }
         }
       });
+      WORLD.interactables.push(storReaderDef(10, -12.6, 3.0));
+      WORLD.interactables.push(storReaderDef(3.0, -18, 2.2));
+
+      /* Generator */
+      WORLD.interactables.push({
+        pos: { x: 12.8, z: -18.9 }, radius: 2.4,
+        getPrompt() {
+          if (STATE.generatorOn) return null;
+          return hasHeldItem('fuel') ? T('[E] / Klik Tuang Bahan Api & Hidupkan', '[E] / Click Pour Fuel & Start Generator') : T('⚙️ Generator — perlukan Tin Bahan Api', '⚙️ Generator — needs a Fuel Can');
+        },
+        onInteract() {
+          if (!hasHeldItem('fuel')) { sfx.mic(); showToast('Generator ini kehabisan bahan api. Cari tin bahan api merah.', 'The generator is out of fuel. Find the red fuel can.'); return; }
+          consumeHeldItem();
+          STATE.fuelPoured = true; STATE.generatorOn = true;
+          genLed.material.color.setHex(0x22c55e);
+          genLight.intensity = 0.9;
+          ANIMS.push({ t: 0, dur: 2.2, fn(u) { genLight.intensity = 0.4 + Math.random() * 0.8; }, done() { genLight.intensity = 0.9; } });
+          playNoise(1.4, 0.25, 90); playTone(55, 'sawtooth', 1.6, 0.18, 90);
+          updateObjectivesHud();
+          showToast('⚡ Generator dihidupkan! Bunyinya menarik perhatian Anthony — dia sedang menuju ke sini!', '⚡ Generator started! The noise lures Anthony — he is heading here!', 4600);
+          if (STATE.anthonySpawned && STATE.anthonyStunTimer <= 0) {
+            ANTHONY.graceTimer = 0;
+            ANTHONY.lastSeen.set(12.4, 0, -18.9);
+            STATE.isChasing = true; ANTHONY.reactTimer = 0.4; ANTHONY.unseenTimer = -7; ANTHONY.repathTimer = 0;
+          }
+        }
+      });
+
+      /* Kabinet fius tren */
+      WORLD.interactables.push({
+        pos: { x: 0, z: -3.2 }, radius: 2.4,
+        getPrompt() {
+          if (STATE.trainStarted) return null;
+          if (STATE.fusesInstalled >= 3) return T('[E] / Klik HIDUPKAN ENJIN TREN', '[E] / Click START THE TRAIN ENGINE');
+          if (!STATE.generatorOn) return T('⚡ Tiada kuasa — hidupkan Generator di Stor', '⚡ No power — start the Generator in the Store');
+          if (hasHeldItem('fuse')) return T('[E] / Klik Pasang Fius (' + STATE.fusesInstalled + '/3)', '[E] / Click Install Fuse (' + STATE.fusesInstalled + '/3)');
+          return T('⚙️ Kabinet Fius (' + STATE.fusesInstalled + '/3) — perlukan Fius', '⚙️ Fuse Cabinet (' + STATE.fusesInstalled + '/3) — needs a Fuse');
+        },
+        onInteract() {
+          if (STATE.fusesInstalled >= 3) { startEngineHeat(); return; }
+          if (!STATE.generatorOn) { sfx.mic(); showToast('Kabinet ini tiada kuasa. Hidupkan generator di Stor dahulu.', 'The cabinet has no power. Start the generator in the Store first.'); return; }
+          if (!hasHeldItem('fuse')) { sfx.mic(); showToast('Pegang sebiji Fius Tren untuk dipasang.', 'Hold a Train Fuse to install it.'); return; }
+          consumeHeldItem();
+          const idx = STATE.fusesInstalled;
+          STATE.fusesInstalled++;
+          const slot = fuseSlots[idx];
+          const fm = buildItemMesh('fuse');
+          fm.rotation.set(Math.PI / 2, 0, 0);
+          fm.scale.set(0.9, 0.9, 0.9);
+          const sx = slot.position.x;
+          fm.position.set(sx, 1.12, -3.1);
+          scene.add(fm);
+          ANIMS.push({ t: 0, dur: 0.55, fn(u) { fm.position.z = -3.1 + (-3.62 + 3.1) * u; },
+            done() {
+              slot.material.color.setHex(0x22c55e);
+              sfx.unlock(); sfx.spark();
+              cabLight.color.setHex(0x22c55e);
+              ANIMS.push({ t: 0, dur: 0.6, fn(u) { cabLight.intensity = 1.6 * (1 - u); }, done() { cabLight.intensity = 0; } });
+              updateObjectivesHud();
+              if (STATE.fusesInstalled >= 3) showToast('✅ Semua fius dipasang! Tekan [E] pada kabinet untuk hidupkan enjin tren.', '✅ All fuses installed! Press [E] on the cabinet to start the engine.', 4400);
+              else showToast('🔧 Fius dipasang (' + STATE.fusesInstalled + '/3).', '🔧 Fuse installed (' + STATE.fusesInstalled + '/3).');
+            } });
+        }
+      });
+
+      /* Pintu tren (hujung timur) */
+      WORLD.interactables.push({
+        pos: { x: 11.6, z: -6.55 }, radius: 2.2,
+        getPrompt() {
+          if (!STATE.trainStarted) return null;
+          if (!STATE.heatDone) return T('🚆 Pintu Tren — enjin memanaskan (' + Math.ceil(STATE.heatTimer) + 's)', '🚆 Train Door — engine warming (' + Math.ceil(STATE.heatTimer) + 's)');
+          return T('[E] / Klik NAIK TREN!', '[E] / Click BOARD THE TRAIN!');
+        },
+        onInteract() {
+          if (!STATE.heatDone) { sfx.mic(); showToast('Tunggu enjin siap memanaskan. Sembunyi daripada Anthony!', 'Wait for the engine to warm up. Hide from Anthony!'); return; }
+          startTrainEnding();
+        }
+      });
+
       WORLD.interactables.push({
         pos: { x: RAFIZI.pos.x, z: RAFIZI.pos.z }, radius: 3.0,
         getPrompt() {
@@ -3109,6 +3350,8 @@
         }
 
         /* Rafizi sentiasa menghadap pemain & berayun */
+        updateAnims(dt);
+        anthonyPivot.rotation.x += (-anthonyTilt - anthonyPivot.rotation.x) * Math.min(1, dt * 6);
         RAFIZI.group.position.y = Math.abs(Math.sin(now * 0.004)) * 0.04;
         faceGroupTo(RAFIZI.group, camera.position.x, camera.position.z);
 
